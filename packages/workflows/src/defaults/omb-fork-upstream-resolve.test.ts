@@ -35,7 +35,7 @@ const FORK_REPO = 'kevinle128/OpenMausBot';
 const ISSUE = 42;
 const REAL_GIT = spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 
-// The resolver nodes name provider: cursor. Load-time validation needs the registry.
+// The resolver nodes name provider: claude. Load-time validation needs the registry.
 registerBuiltinProviders();
 
 function loadWorkflow(): WorkflowDefinition {

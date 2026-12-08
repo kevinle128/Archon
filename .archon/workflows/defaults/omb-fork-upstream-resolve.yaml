@@ -1287,8 +1287,9 @@ nodes:
   - id: resolve
     command: omb-fork-resolve-upstream-merge
     idle_timeout: 7200000
-    provider: cursor
-    model: grok-4.7-medium
+    provider: claude
+    model: claude-sonnet-5-5
+    effort: high
     depends_on: [prepare]
     output_format:
       type: object
@@ -1344,8 +1345,9 @@ nodes:
         - id: fix-checks-attempt
           command: omb-fork-resolve-upstream-merge
           idle_timeout: 7200000
-          provider: cursor
-          model: grok-4.7-medium
+          provider: claude
+          model: claude-sonnet-5-5
+          effort: high
           prompt_suffix: |
             ## Fix pass
 
@@ -1412,7 +1414,9 @@ nodes:
   - id: create-pr
     command: archon-create-pr
     idle_timeout: 600000
-    model: gpt-6-luna
+    provider: claude
+    model: claude-sonnet-5-5
+    effort: medium
     depends_on: [publish]
     when: "$publish.output.test == 'false'"
     prompt_suffix: |
@@ -1668,7 +1672,9 @@ nodes:
           when: "$pr-open.output.open == 'true'"
           command: omb-fork-fix-ci
           idle_timeout: 7200000
-          model: gpt-6-luna
+          provider: claude
+          model: claude-sonnet-5-5
+          effort: medium
         - id: wait-ci-again
           depends_on: [fix-ci-attempt]
           timeout: 6000000

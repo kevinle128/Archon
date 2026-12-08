@@ -537,9 +537,18 @@ nodes:
       : > "$sync_dir/failures.txt"
       jq -c '{prepared: true, dry_run}' "$sync_dir/state.json"
 
-  # An open conflict issue pauses the sync until a human closes it. The token
-  # must be able to push workflow files; a token without the workflow scope would
-  # fail on the first upstream change that touches .github/workflows.
+  # An open conflict issue pauses the sync. It ends in one of three ways:
+  # - the fork main already contains the upstream commit of the issue (a merge
+  #   without a closing keyword, a squash merge, a direct push): the issue is
+  #   closed and the sync goes on;
+  # - the resolver failed fewer than RESOLVER_MAX_FAILURES times for the issue:
+  #   the sync stays paused and ends with `resolve: true`, so the including
+  #   workflow runs the resolver again (a failure is often transient, for example
+  #   a provider limit);
+  # - otherwise the sync stays paused until a person acts.
+  # A dry run changes nothing. The token must be able to push workflow files; a
+  # token without the workflow scope would fail on the first upstream change that
+  # touches .github/workflows.
   - id: lock-check
     depends_on: [prepare]
     trigger_rule: all_done
@@ -551,10 +560,41 @@ nodes:
       open=$(gh issue list --repo "$FORK" --label "$CONFLICT_LABEL" --state open --limit 100 \
         --json number,url,labels \
         | jq -c '[.[] | select(any(.labels[]; .name == "sync-test") | not)][0] // empty')
+      RESOLVER_MAX_FAILURES=3
       if [ -n "$open" ]; then
-        echo "Sync paused: conflict issue #$(jq -r .number <<<"$open") is open ($(jq -r .url <<<"$open"))." >&2
-        state_merge "$(jq -nc --argjson i "$open" '{next: "done", outcome: "paused", issue: ($i.number | tostring), issue_url: $i.url}')"
-        jq -c '{paused: true, issue: .number}' <<<"$open"
+        number=$(jq -r .number <<<"$open")
+        # Line 1 of the issue body is the machine block written by the sync.
+        upstream_sha=$(gh issue view "$number" --repo "$FORK" --json body --jq '.body | split("\n")[0]' \
+          | tr -d '\r' | sed -n 's/^<!-- fork-sync-conflict:v1 \(.*\) -->$/\1/p' \
+          | jq -r '.upstream_sha // empty' 2>/dev/null || true)
+        contained=false
+        if [[ "$upstream_sha" =~ ^[0-9a-f]{40}$ ]]; then
+          # `ahead` and `identical` mean the commit is an ancestor of the fork main.
+          # A failed lookup (no status) counts as not contained.
+          status=$(gh api "repos/$FORK/compare/$upstream_sha...$FORK_REF" --jq .status 2>/dev/null || true)
+          if [ "$status" = ahead ] || [ "$status" = identical ]; then contained=true; fi
+        fi
+        if [ "$contained" = true ] && is_dry_run; then
+          echo "Dry run: would close conflict issue #$number; $FORK_REF already contains upstream $upstream_sha." >&2
+        elif [ "$contained" = true ]; then
+          gh issue close "$number" --repo "$FORK" \
+            --comment "$FORK_REF already contains upstream $upstream_sha, so the sync goes on. Run: $(run_url)" >/dev/null \
+            || fail lock-check "could not close issue #$number"
+          echo "Conflict issue #$number closed: $FORK_REF contains upstream $upstream_sha." >&2
+          open=""
+        fi
+      fi
+      if [ -n "$open" ]; then
+        failures=$(gh issue view "$number" --repo "$FORK" --json comments \
+          --jq '[.comments[] | select(.body | startswith("Automatic upstream sync resolution failed"))] | length')
+        retry=false
+        if [ "$failures" -lt "$RESOLVER_MAX_FAILURES" ] && ! is_dry_run; then retry=true; fi
+        echo "Sync paused: conflict issue #$number is open ($(jq -r .url <<<"$open")); the resolver failed $failures of $RESOLVER_MAX_FAILURES times; run it again: $retry." >&2
+        state_merge "$(jq -nc --argjson i "$open" --arg r "$retry" \
+          '{next: "done", outcome: "paused", issue: ($i.number | tostring), issue_url: $i.url}
+           + (if $r == "true" then {resolve: "true"} else {} end)')"
+        jq -c --argjson f "$failures" --arg r "$retry" \
+          '{paused: true, issue: .number, resolver_failures: $f, resolver_retry: ($r == "true")}' <<<"$open"
         exit 0
       fi
       scopes=$(gh api -i user 2>/dev/null | tr -d '\r' | sed -n 's/^[Xx]-[Oo]auth-[Ss]copes: //p' | head -n 1 || true)
