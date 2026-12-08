@@ -49,7 +49,7 @@ const SHA_B = 'b'.repeat(40);
 const SHA_C = 'c'.repeat(40);
 const REAL_GIT = spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 
-// The resolver nodes name provider: cursor. Load-time validation needs the registry.
+// The AI nodes name provider: claude. Load-time validation needs the registry.
 registerBuiltinProviders();
 
 function loadWorkflow(): WorkflowDefinition {
@@ -529,7 +529,7 @@ describe('buzz-fork-upstream-resolve structure', () => {
     expect(YAML_TEXT).not.toContain('INPUTS_');
   });
 
-  it('pins Cursor on the resolver nodes and leaves the other AI nodes to the install', () => {
+  it('pins Claude Sonnet on every AI node with the expected effort', () => {
     const aiNodes = [
       ...WORKFLOW.nodes,
       ...loopGroupOf('fix-checks').nodes,

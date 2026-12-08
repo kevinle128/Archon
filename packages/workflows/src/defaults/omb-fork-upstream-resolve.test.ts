@@ -35,7 +35,7 @@ const FORK_REPO = 'kevinle128/OpenMausBot';
 const ISSUE = 42;
 const REAL_GIT = spawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 
-// The resolver nodes name provider: claude. Load-time validation needs the registry.
+// The AI nodes name provider: claude. Load-time validation needs the registry.
 registerBuiltinProviders();
 
 function loadWorkflow(): WorkflowDefinition {
@@ -56,6 +56,12 @@ function bashOf(id: string): string {
   const node = nodeById(id) as { bash?: string };
   if (typeof node.bash !== 'string') throw new Error(`node ${id} has no bash`);
   return node.bash;
+}
+
+function loopGroupOf(id: string): { nodes: DagNode[] } {
+  const node = nodeById(id) as { loop_group?: { nodes: DagNode[] } };
+  if (!node.loop_group) throw new Error(`node ${id} is not a loop_group`);
+  return node.loop_group;
 }
 
 /** The body of a quoted heredoc `<<'TAG'` ... `TAG` inside a node's bash. */
@@ -309,6 +315,29 @@ describe('omb-fork-upstream-resolve structure', () => {
 
   it('is bundled with the same text as the YAML file', () => {
     expect(BUNDLED_WORKFLOWS[NAME]).toBe(YAML_TEXT.replace(/\r\n/g, '\n'));
+  });
+
+  it('pins Claude Sonnet on every AI node with the expected effort', () => {
+    const aiNodes = [
+      ...WORKFLOW.nodes,
+      ...loopGroupOf('fix-checks').nodes,
+      ...loopGroupOf('fix-ci').nodes,
+    ].filter(n => 'prompt' in n || 'command' in n) as Array<DagNode & { provider?: string }>;
+    expect(aiNodes.map(n => n.id)).toEqual([
+      'resolve',
+      'create-pr',
+      'fix-checks-attempt',
+      'fix-ci-attempt',
+    ]);
+    const models = Object.fromEntries(
+      aiNodes.map(n => [n.id, { provider: n.provider, model: n.model, effort: n.effort }])
+    );
+    expect(models).toEqual({
+      resolve: { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'high' },
+      'create-pr': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
+      'fix-checks-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'high' },
+      'fix-ci-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
+    });
   });
 
   it('tells the fix pass to leave flaky and pre-existing test files alone', () => {

@@ -203,6 +203,7 @@ describe('fork-upstream-sync-body lock-check', () => {
 
   it('stays paused without a resolver run after 3 failures', () => {
     const o = runLockCheck({ issues: OPEN_ISSUE, compare: 'diverged', failures: 3 });
+    expect(o.code).toBe(0);
     expect(closed(o)).toBe(false);
     expect(o.state).toMatchObject({ next: 'done', outcome: 'paused', issue: '7' });
     expect(o.state.resolve).toBeUndefined();
@@ -211,20 +212,25 @@ describe('fork-upstream-sync-body lock-check', () => {
 
   it('does not close the issue when the comparison fails or the sha is malformed', () => {
     const failed = runLockCheck({ issues: OPEN_ISSUE, compare: '', failures: 1 });
+    expect(failed.code).toBe(0);
     expect(closed(failed)).toBe(false);
-    expect(failed.state.resolve).toBe('true');
+    expect(failed.state).toMatchObject({ outcome: 'paused', resolve: 'true' });
     const malformed = runLockCheck({ issues: OPEN_ISSUE, bodyLine: 'not a machine block' });
+    expect(malformed.code).toBe(0);
     expect(closed(malformed)).toBe(false);
     expect(malformed.calls.some(c => c.startsWith('gh api repos/'))).toBe(false);
-    expect(malformed.state.resolve).toBe('true');
+    expect(malformed.state).toMatchObject({ outcome: 'paused', resolve: 'true' });
   });
 
   it('changes nothing in a dry run', () => {
     const contained = runLockCheck({ issues: OPEN_ISSUE, compare: 'ahead', message: 'dry-run' });
+    expect(contained.code).toBe(0);
     expect(closed(contained)).toBe(false);
     expect(contained.state).toMatchObject({ next: 'done', outcome: 'paused' });
     expect(contained.state.resolve).toBeUndefined();
     const retry = runLockCheck({ issues: OPEN_ISSUE, compare: 'diverged', message: 'dry-run' });
+    expect(retry.code).toBe(0);
+    expect(retry.state).toMatchObject({ next: 'done', outcome: 'paused' });
     expect(retry.state.resolve).toBeUndefined();
   });
 });

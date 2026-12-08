@@ -76,7 +76,7 @@ const CI_YML = [
   '',
 ].join('\n');
 
-// The resolver nodes name provider: cursor. Load-time validation needs the registry.
+// The AI nodes name provider: claude. Load-time validation needs the registry.
 registerBuiltinProviders();
 
 function loadWorkflow(): WorkflowDefinition {
@@ -515,7 +515,7 @@ describe('paseo-fork-upstream-resolve structure', () => {
     expect(YAML_TEXT).not.toContain('INPUTS_');
   });
 
-  it('pins Cursor on the resolver nodes and leaves the other AI nodes to the install', () => {
+  it('pins Claude Sonnet on every AI node with the expected effort', () => {
     const aiNodes = [
       ...WORKFLOW.nodes,
       ...loopGroupOf('fix-checks').nodes,
