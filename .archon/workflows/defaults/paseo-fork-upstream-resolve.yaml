@@ -1206,7 +1206,7 @@ nodes:
     idle_timeout: 7200000
     provider: claude
     model: claude-sonnet-5-5
-    effort: high
+    effort: medium
     depends_on: [prepare]
     output_format:
       type: object
@@ -1262,7 +1262,7 @@ nodes:
           idle_timeout: 7200000
           provider: claude
           model: claude-sonnet-5-5
-          effort: high
+          effort: medium
           prompt_suffix: |
             ## Fix pass
 
