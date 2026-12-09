@@ -531,11 +531,11 @@ describe('paseo-fork-upstream-resolve structure', () => {
       aiNodes.map(n => [n.id, { provider: n.provider, model: n.model, effort: n.effort }])
     );
     // Every AI node runs on Claude Sonnet, not on the install provider, so a Codex usage
-    // limit cannot stop a sync. Merging and fixing use high effort.
+    // limit cannot stop a sync. Every node uses medium effort.
     expect(models).toEqual({
-      resolve: { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'high' },
+      resolve: { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
       'create-pr': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
-      'fix-checks-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'high' },
+      'fix-checks-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
       'fix-ci-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
     });
   });
