@@ -333,9 +333,9 @@ describe('omb-fork-upstream-resolve structure', () => {
       aiNodes.map(n => [n.id, { provider: n.provider, model: n.model, effort: n.effort }])
     );
     expect(models).toEqual({
-      resolve: { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'high' },
+      resolve: { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
       'create-pr': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
-      'fix-checks-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'high' },
+      'fix-checks-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
       'fix-ci-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
     });
   });
