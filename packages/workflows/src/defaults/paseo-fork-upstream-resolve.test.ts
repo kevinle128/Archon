@@ -76,7 +76,7 @@ const CI_YML = [
   '',
 ].join('\n');
 
-// The resolver nodes name provider: cursor. Load-time validation needs the registry.
+// The AI nodes name provider: claude. Load-time validation needs the registry.
 registerBuiltinProviders();
 
 function loadWorkflow(): WorkflowDefinition {
@@ -515,7 +515,7 @@ describe('paseo-fork-upstream-resolve structure', () => {
     expect(YAML_TEXT).not.toContain('INPUTS_');
   });
 
-  it('pins Cursor on the resolver nodes and leaves the other AI nodes to the install', () => {
+  it('pins Claude Sonnet on every AI node with the expected effort', () => {
     const aiNodes = [
       ...WORKFLOW.nodes,
       ...loopGroupOf('fix-checks').nodes,
@@ -530,13 +530,13 @@ describe('paseo-fork-upstream-resolve structure', () => {
     const models = Object.fromEntries(
       aiNodes.map(n => [n.id, { provider: n.provider, model: n.model, effort: n.effort }])
     );
-    // The resolver runs on Cursor. Medium is part of the model id: Cursor has no effort field.
-    // The other AI nodes do bounded work on the install provider.
+    // Every AI node runs on Claude Sonnet, not on the install provider, so a Codex usage
+    // limit cannot stop a sync. Merging and fixing use high effort.
     expect(models).toEqual({
-      resolve: { provider: 'cursor', model: 'grok-4.7-medium', effort: undefined },
-      'create-pr': { provider: undefined, model: 'gpt-6-luna', effort: undefined },
-      'fix-checks-attempt': { provider: 'cursor', model: 'grok-4.7-medium', effort: undefined },
-      'fix-ci-attempt': { provider: undefined, model: 'gpt-6-luna', effort: undefined },
+      resolve: { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'high' },
+      'create-pr': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
+      'fix-checks-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'high' },
+      'fix-ci-attempt': { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' },
     });
   });
 
