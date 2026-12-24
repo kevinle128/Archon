@@ -620,6 +620,13 @@ nodes:
       git clone --no-tags --filter=blob:none --quiet --branch "$FORK_REF" "https://github.com/$FORK.git" "$clone" \
         || fail fetch "cannot clone $FORK"
       git -C "$clone" remote add upstream "https://github.com/$UP_REPO.git"
+      # The clone is partial, and a fetch into a partial clone leaves out blobs, also
+      # those of upstream. Blobs that only upstream has cannot come from origin (GitHub
+      # answers "not our ref"), so the merge would die while it reads them. Marking
+      # upstream as a promisor remote lets git fetch each missing blob from the remote
+      # that has it.
+      git -C "$clone" config remote.upstream.promisor true
+      git -C "$clone" config remote.upstream.partialclonefilter blob:none
       git -C "$clone" fetch --no-tags --quiet upstream "$UP_BRANCH" \
         || fail fetch "cannot fetch $UP_BRANCH from $UP_REPO"
       # A refspec takes one `*` only, so the fetch uses the part before the first `*`
@@ -694,7 +701,11 @@ nodes:
       fi
       files=$(git -c core.quotepath=false diff -z --name-only --diff-filter=U \
         | jq -R -s -c 'split("\u0000") | map(select(length > 0))')
-      git merge --abort
+      # A merge that failed before it started has no MERGE_HEAD, and abort would then
+      # hide the real error behind "There is no merge to abort".
+      if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+        git merge --abort
+      fi
       if [ "$(jq length <<<"$files")" -eq 0 ]; then
         fail merge "git merge failed without a conflict: $(tail -n 1 "$sync_dir/merge.log")"
       fi
